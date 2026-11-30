@@ -131,6 +131,10 @@ export async function readFuelPrices() {
       "select",
       "stationcode,stationname,address,brand,fueltype,price,lastupdated,updated_at",
     );
+    url.searchParams.set(
+      "or",
+      "(address.ilike.*riverstone*,address.ilike.*marsden park*)",
+    );
     url.searchParams.set("order", "stationname.asc,fueltype.asc,stationcode.asc");
     const page = await requestJson(url, {
       headers: supabaseHeaders({

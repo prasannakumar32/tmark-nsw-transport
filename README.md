@@ -71,7 +71,7 @@ Configure these on the **car-park worker** service:
 
 Keep the Supabase key server-side; never add it to frontend build variables. Run exactly one car-park worker instance to avoid duplicate TfNSW polling. Use the platform's process manager to restart it if it exits.
 
-Deploy one **fuel price worker** process with `npm run start:fuel-worker`. Configure `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, `FUELCHECK_BASE_URL` (optional; defaults to `https://api.onegov.nsw.gov.au`), and the Supabase credentials. It fetches a fresh access token per run and refreshes the full NSW price list on startup and every four hours. Run exactly one instance.
+Deploy one **fuel price worker** process with `npm run start:fuel-worker`. Configure `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, `FUELCHECK_BASE_URL` (optional; defaults to `https://api.onegov.nsw.gov.au`), and the Supabase credentials. It fetches a fresh access token per run and refreshes Riverstone and Marsden Park station prices on startup and every four hours. Run exactly one instance.
 
 ### PM2 train worker
 
@@ -90,7 +90,7 @@ Do not run `pm2 start npm --name tmark-train-worker` repeatedly. That command ca
 ## REST endpoints
 
 - `GET /api/carparks` — current car park rows and `fetchedAt` timestamp.
-- `GET /api/fuel-prices` — current fuel prices from Supabase, returned as `fuelPrices` with `fetchedAt`.
+- `GET /api/fuel-prices` — Riverstone and Marsden Park fuel prices from Supabase, returned as `fuelPrices` with `fetchedAt`.
 - `GET /api/health` — API process health.
 
 The API allows browser access only from the origins configured by `CORS_ORIGIN`. Its local default is `http://localhost:9000,http://127.0.0.1:9000`.

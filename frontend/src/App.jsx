@@ -2,6 +2,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 
 const suburbSelectionStorageKey = "tmark-nsw-transport:selected-suburbs";
 const trainStationStorageKey = "tmark-nsw-transport:selected-train-station";
+const fuelAreaSelectionStorageKey = "tmark-nsw-transport:selected-fuel-area";
+const fuelAreas = [
+  { id: "all", name: "All locations" },
+  { id: "riverstone", name: "Riverstone" },
+  { id: "marsden-park", name: "Marsden Park" },
+];
 
 function readStoredTrainStation() {
   try {
@@ -11,6 +17,22 @@ function readStoredTrainStation() {
     return {
       stopId: null,
       error: "Unable to restore the saved train station from this browser.",
+    };
+  }
+}
+
+function readStoredFuelArea() {
+  try {
+    const area = window.localStorage.getItem(fuelAreaSelectionStorageKey);
+    return {
+      area: fuelAreas.some(({ id }) => id === area) ? area : "all",
+      error: "",
+    };
+  } catch (storageError) {
+    console.error("Unable to restore the saved fuel location:", storageError);
+    return {
+      area: "all",
+      error: "Unable to restore the saved fuel location from this browser.",
     };
   }
 }
@@ -114,7 +136,7 @@ function DashboardHeader({ activePage, onNavigate }) {
     ? "Live car park availability to help you plan your journey."
     : activePage === "train"
       ? "Live departures, platform information, and service updates."
-      : "Compare fuel prices across NSW stations.";
+      : "Compare fuel prices in Riverstone and Marsden Park.";
 
   return (
     <header className="head">
@@ -167,7 +189,12 @@ function formatFuelPrice(value) {
 
 function formatFuelTimestamp(value) {
   if (!value) return "—";
-  const date = new Date(value);
+  const normalizedValue = typeof value === "string"
+    && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(value)
+    && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)
+    ? `${value.replace(" ", "T")}Z`
+    : value;
+  const date = new Date(normalizedValue);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("en-AU", {
     day: "numeric",
@@ -178,14 +205,82 @@ function formatFuelTimestamp(value) {
   }).format(date);
 }
 
+function PageFooter() {
+  const [isDisclaimerOpen, setIsDisclaimerOpen] = useState(false);
+  const disclaimerTriggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!isDisclaimerOpen) return undefined;
+
+    function handleDismiss(event) {
+      if (event.type === "keydown" && event.key === "Escape") {
+        setIsDisclaimerOpen(false);
+        disclaimerTriggerRef.current?.focus();
+      } else if (
+        event.type === "pointerdown"
+        && !disclaimerTriggerRef.current?.contains(event.target)
+      ) {
+        setIsDisclaimerOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleDismiss);
+    document.addEventListener("pointerdown", handleDismiss);
+    return () => {
+      document.removeEventListener("keydown", handleDismiss);
+      document.removeEventListener("pointerdown", handleDismiss);
+    };
+  }, [isDisclaimerOpen]);
+
+  return (
+    <footer className="page-footer">
+      <div className="footer-bar">
+        <span>
+          Send suggestions to{" "}
+          <a
+            href="mailto:info@tmarkapps.com?subject=Carpark%20spots%20and%20fuel%20info"
+            aria-label="Send suggestions by email to info@tmarkapps.com"
+          >
+            info@tmarkapps.com
+          </a>
+        </span>
+        <span className="footer-divider" aria-hidden="true">|</span>
+        <span>
+          By{" "}
+          <a className="footer-company-link" href="https://tmarkapps.com/">
+            <strong>TMARK Techs</strong>
+          </a>
+        </span>
+        <span className="footer-divider" aria-hidden="true">|</span>
+        <button
+          ref={disclaimerTriggerRef}
+          className="footer-disclaimer-link"
+          aria-describedby="footer-disclaimer-tooltip"
+          aria-expanded={isDisclaimerOpen}
+          onClick={() => setIsDisclaimerOpen((isOpen) => !isOpen)}
+        >
+          <span className="footer-info-badge" aria-hidden="true">i</span>
+          Disclaimer
+          <span className="footer-tooltip" id="footer-disclaimer-tooltip" role="tooltip">
+            Data is sourced from TfNSW Open Data and NSW FuelCheck and may not always be accurate
+            due to processing delays or time-sensitive information.
+          </span>
+        </button>
+      </div>
+    </footer>
+  );
+}
+
 function FuelPricePage({ onNavigate }) {
+  const [initialAreaSelection] = useState(readStoredFuelArea);
   const [fuelPrices, setFuelPrices] = useState([]);
-  const [search, setSearch] = useState("");
+  const [selectedArea, setSelectedArea] = useState(initialAreaSelection.area);
   const [selectedFuelType, setSelectedFuelType] = useState("");
   const [fetchedAt, setFetchedAt] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [areaStorageError, setAreaStorageError] = useState(initialAreaSelection.error);
   const fuelPriceRequestRef = useRef(null);
 
   const loadFuelPrices = useCallback(async () => {
@@ -223,7 +318,7 @@ function FuelPricePage({ onNavigate }) {
 
   useEffect(() => {
     loadFuelPrices();
-    const intervalId = window.setInterval(loadFuelPrices, 5 * 60_000);
+    const intervalId = window.setInterval(loadFuelPrices, 4 * 60 * 60_000);
     return () => {
       window.clearInterval(intervalId);
       fuelPriceRequestRef.current?.abort();
@@ -237,15 +332,14 @@ function FuelPricePage({ onNavigate }) {
     [fuelPrices],
   );
   const visibleFuelPrices = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
     return fuelPrices
+      .filter((row) => {
+        const address = String(row.address ?? "").toLocaleLowerCase();
+        if (selectedArea === "riverstone") return address.includes("riverstone");
+        if (selectedArea === "marsden-park") return address.includes("marsden park");
+        return address.includes("riverstone") || address.includes("marsden park");
+      })
       .filter((row) => !selectedFuelType || row.fueltype === selectedFuelType)
-      .filter((row) => !query || [
-        row.stationname,
-        row.address,
-        row.brand,
-        row.stationcode,
-      ].some((value) => String(value ?? "").toLocaleLowerCase().includes(query)))
       .sort((a, b) => {
         const priceA = a.price == null || a.price === "" ? Number.NaN : Number(a.price);
         const priceB = b.price == null || b.price === "" ? Number.NaN : Number(b.price);
@@ -254,9 +348,51 @@ function FuelPricePage({ onNavigate }) {
           : Number.isFinite(priceA) ? -1 : Number.isFinite(priceB) ? 1 : 0;
         return priceDifference || String(a.stationname ?? "").localeCompare(String(b.stationname ?? ""));
       });
-  }, [fuelPrices, search, selectedFuelType]);
+  }, [fuelPrices, selectedArea, selectedFuelType]);
 
-  const formattedFetchTime = formatFetchTime(fetchedAt);
+  const latestSyncTime = useMemo(
+    () => fuelPrices.reduce((latest, row) => {
+      const updatedAt = row.updated_at;
+      if (!updatedAt || !Number.isFinite(Date.parse(updatedAt))) return latest;
+      return !latest || Date.parse(updatedAt) > Date.parse(latest) ? updatedAt : latest;
+    }, null),
+    [fuelPrices],
+  );
+  const formattedFetchTime = latestSyncTime
+    ? formatFuelTimestamp(latestSyncTime)
+    : formatFetchTime(fetchedAt);
+
+  function selectFuelArea(areaId) {
+    setSelectedArea(areaId);
+    try {
+      window.localStorage.setItem(fuelAreaSelectionStorageKey, areaId);
+      setAreaStorageError("");
+    } catch (storageError) {
+      console.error("Unable to save the selected fuel location:", storageError);
+      setAreaStorageError("Your fuel location selection could not be saved in this browser.");
+    }
+  }
+
+  function handleAreaTabKeyDown(event, currentIndex) {
+    let nextIndex;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIndex = (currentIndex + 1) % fuelAreas.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIndex = (currentIndex - 1 + fuelAreas.length) % fuelAreas.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = fuelAreas.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    selectFuelArea(fuelAreas[nextIndex].id);
+    event.currentTarget.parentElement
+      ?.querySelectorAll('[role="tab"]')[nextIndex]
+      ?.focus();
+  }
 
   return (
     <main className="page">
@@ -268,11 +404,11 @@ function FuelPricePage({ onNavigate }) {
       >
         Last updated: {formattedFetchTime || "—"}
       </p>
-      <section className="fuel-section" aria-label="NSW fuel prices">
+      <section className="fuel-section" aria-label="Riverstone and Marsden Park fuel prices">
         <div className="fuel-heading">
           <div className="filter-copy">
-            <span className="section-eyebrow">NSW FUEL PRICES</span>
-            <span className="filter-caption">Search stations or filter by fuel type. Lowest prices appear first.</span>
+            <span className="section-eyebrow">TARGET AREA FUEL PRICES</span>
+            <span className="filter-caption">Riverstone and Marsden Park stations. FuelCheck syncs every four hours.</span>
           </div>
           <div className="fuel-heading-meta">
             <span className="fuel-result-count" aria-live="polite">
@@ -290,15 +426,24 @@ function FuelPricePage({ onNavigate }) {
           </div>
         </div>
         <div className="fuel-controls">
-          <label className="fuel-search">
-            <span>Search stations</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Station, address, or brand"
-            />
-          </label>
+          <div className="fuel-location-tabs" role="tablist" aria-label="Fuel price location">
+            {fuelAreas.map((area, index) => (
+              <button
+                key={area.id}
+                id={`fuel-area-tab-${area.id}`}
+                className={`train-station-tab${selectedArea === area.id ? " is-active" : ""}`}
+                type="button"
+                role="tab"
+                aria-selected={selectedArea === area.id}
+                aria-controls="fuel-prices-panel"
+                tabIndex={selectedArea === area.id ? 0 : -1}
+                onClick={() => selectFuelArea(area.id)}
+                onKeyDown={(event) => handleAreaTabKeyDown(event, index)}
+              >
+                {area.name}
+              </button>
+            ))}
+          </div>
           <label className="fuel-type-filter">
             <span>Fuel type</span>
             <select
@@ -313,7 +458,14 @@ function FuelPricePage({ onNavigate }) {
           </label>
         </div>
         {error && <div className="error fuel-error" role="alert">{error}</div>}
-        <div className="fuel-table-scroll">
+        {areaStorageError && <div className="error fuel-error" role="alert">{areaStorageError}</div>}
+        <div
+          className="fuel-table-scroll"
+          id="fuel-prices-panel"
+          role="tabpanel"
+          aria-labelledby={`fuel-area-tab-${selectedArea}`}
+          tabIndex={0}
+        >
           <table className="fuel-price-table">
             <thead>
               <tr>
@@ -343,7 +495,7 @@ function FuelPricePage({ onNavigate }) {
                     {isLoading && !hasLoaded
                       ? "Loading fuel prices..."
                       : fuelPrices.length
-                        ? "No prices match your search."
+                        ? "No prices match this location and fuel type."
                         : "No fuel prices are currently available."}
                   </td>
                 </tr>
@@ -352,6 +504,7 @@ function FuelPricePage({ onNavigate }) {
           </table>
         </div>
       </section>
+      <PageFooter />
     </main>
   );
 }
@@ -662,6 +815,7 @@ function TrainPage({ onNavigate }) {
           )}
         </div>
       </section>
+      <PageFooter />
     </main>
   );
 }
@@ -677,10 +831,8 @@ function CarParkPage({ onNavigate }) {
   const [error, setError] = useState("");
   const [suburbStorageError, setSuburbStorageError] = useState(initialSuburbSelection.error);
   const [fetchedAt, setFetchedAt] = useState(null);
-  const [isDisclaimerOpen, setIsDisclaimerOpen] = useState(false);
   const suburbTriggerRef = useRef(null);
   const firstSuburbOptionRef = useRef(null);
-  const disclaimerTriggerRef = useRef(null);
   const carparkRequestRef = useRef(null);
 
   const loadCarparks = useCallback(async () => {
@@ -746,29 +898,6 @@ function CarParkPage({ onNavigate }) {
       suburbTriggerRef.current?.focus();
     };
   }, [isSuburbMenuOpen]);
-
-  useEffect(() => {
-    if (!isDisclaimerOpen) return undefined;
-
-    function handleDismiss(event) {
-      if (event.type === "keydown" && event.key === "Escape") {
-        setIsDisclaimerOpen(false);
-        disclaimerTriggerRef.current?.focus();
-      } else if (
-        event.type === "pointerdown"
-        && !disclaimerTriggerRef.current?.contains(event.target)
-      ) {
-        setIsDisclaimerOpen(false);
-      }
-    }
-
-    document.addEventListener("keydown", handleDismiss);
-    document.addEventListener("pointerdown", handleDismiss);
-    return () => {
-      document.removeEventListener("keydown", handleDismiss);
-      document.removeEventListener("pointerdown", handleDismiss);
-    };
-  }, [isDisclaimerOpen]);
 
   const suburbs = useMemo(
     () => [...new Set(carparks.map((park) => park.suburb?.trim()).filter(Boolean))]
@@ -974,41 +1103,7 @@ function CarParkPage({ onNavigate }) {
           </table>
         </div>
       </div>
-      <footer className="page-footer">
-        <div className="footer-bar">
-          <span>
-            Send suggestions to{" "}
-            <a
-              href="mailto:info@tmarkapps.com?subject=Carpark%20spots%20and%20fuel%20info"
-              aria-label="Send suggestions by email to info@tmarkapps.com"
-            >
-              info@tmarkapps.com
-            </a>
-          </span>
-          <span className="footer-divider" aria-hidden="true">|</span>
-          <span>
-            By{" "}
-            <a className="footer-company-link" href="https://tmarkapps.com/">
-              <strong>TMARK Techs</strong>
-            </a>
-          </span>
-          <span className="footer-divider" aria-hidden="true">|</span>
-          <button
-            ref={disclaimerTriggerRef}
-            className="footer-disclaimer-link"
-            aria-describedby="footer-disclaimer-tooltip"
-            aria-expanded={isDisclaimerOpen}
-            onClick={() => setIsDisclaimerOpen((isOpen) => !isOpen)}
-          >
-            <span className="footer-info-badge" aria-hidden="true">i</span>
-            Disclaimer
-            <span className="footer-tooltip" id="footer-disclaimer-tooltip" role="tooltip">
-              All data shown are based on TfNSW Open Data and may not always be accurate due to
-              heavy system processing and time-sensitive information.
-            </span>
-          </button>
-        </div>
-      </footer>
+      <PageFooter />
     </main>
   );
 }
