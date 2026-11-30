@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 const suburbSelectionStorageKey = "tmark-nsw-transport:selected-suburbs";
 const trainStationStorageKey = "tmark-nsw-transport:selected-train-station";
 const fuelAreaSelectionStorageKey = "tmark-nsw-transport:selected-fuel-area";
+const fuelTypeSelectionStorageKey = "tmark-nsw-transport:selected-fuel-type";
 const fuelAreas = [
   { id: "all", name: "All locations" },
   { id: "riverstone", name: "Riverstone" },
@@ -33,6 +35,18 @@ function readStoredFuelArea() {
     return {
       area: "all",
       error: "Unable to restore the saved fuel location from this browser.",
+    };
+  }
+}
+
+function readStoredFuelType() {
+  try {
+    return { fuelType: window.localStorage.getItem(fuelTypeSelectionStorageKey) ?? "", error: "" };
+  } catch (storageError) {
+    console.error("Unable to restore the saved fuel type:", storageError);
+    return {
+      fuelType: "",
+      error: "Unable to restore the saved fuel type from this browser.",
     };
   }
 }
@@ -271,16 +285,153 @@ function PageFooter() {
   );
 }
 
+function FuelFilterDropdown({ label, icon, selectedValue, options, onApply }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [draftValue, setDraftValue] = useState(selectedValue);
+  const triggerRef = useRef(null);
+  const selectedOptionRef = useRef(null);
+  const dropdownId = useId();
+  const headingId = useId();
+  const radioGroupName = useId();
+  const selectedOption = options.find(({ value }) => value === selectedValue) ?? options[0];
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const focusableItems = document
+        .getElementById(dropdownId)
+        ?.querySelectorAll("button:not(:disabled), input:not(:disabled)");
+      const firstItem = focusableItems?.[0];
+      const lastItem = focusableItems?.[focusableItems.length - 1];
+      if (event.shiftKey && document.activeElement === firstItem) {
+        event.preventDefault();
+        lastItem?.focus();
+      } else if (!event.shiftKey && document.activeElement === lastItem) {
+        event.preventDefault();
+        firstItem?.focus();
+      }
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    selectedOptionRef.current?.focus();
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      triggerRef.current?.focus();
+    };
+  }, [dropdownId, isOpen]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        className="suburb-trigger fuel-filter-trigger"
+        type="button"
+        aria-label={`${label}: ${selectedOption?.label ?? "No options available"}`}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-controls={dropdownId}
+        onClick={() => {
+          setDraftValue(selectedValue);
+          setIsOpen(true);
+        }}
+      >
+        <i className={`suburb-icon fa-solid ${icon}`} aria-hidden="true" />
+        <span className="suburb-count">{selectedOption?.label ?? "Unavailable"}</span>
+        <span className={`suburb-chevron${isOpen ? " is-open" : ""}`} aria-hidden="true">⌄</span>
+      </button>
+      {isOpen && createPortal(
+        <div
+          className="suburb-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setIsOpen(false);
+          }}
+        >
+          <section
+            className="suburb-menu fuel-filter-menu"
+            id={dropdownId}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={headingId}
+          >
+            <div className="suburb-menu-heading">
+              <div>
+                <span className="suburb-dialog-eyebrow">FUEL PRICE FILTER</span>
+                <h2 id={headingId}>Select {label.toLowerCase()}</h2>
+                <p>Choose one option to filter fuel prices.</p>
+              </div>
+              <button
+                className="suburb-close"
+                type="button"
+                aria-label={`Close ${label.toLowerCase()} selection`}
+                onClick={() => setIsOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="suburb-options fuel-filter-options" role="radiogroup" aria-label={label}>
+              {options.map((option, index) => (
+                <label className="suburb-option" key={option.value}>
+                  <input
+                    ref={index === 0 || option.value === draftValue ? selectedOptionRef : undefined}
+                    type="radio"
+                    name={radioGroupName}
+                    value={option.value}
+                    checked={draftValue === option.value}
+                    onChange={() => setDraftValue(option.value)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="suburb-menu-footer">
+              <button
+                className="suburb-cancel"
+                type="button"
+                onClick={() => setIsOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="suburb-save"
+                type="button"
+                onClick={() => {
+                  onApply(draftValue);
+                  setIsOpen(false);
+                }}
+              >
+                Apply
+              </button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 function FuelPricePage({ onNavigate }) {
   const [initialAreaSelection] = useState(readStoredFuelArea);
+  const [initialFuelTypeSelection] = useState(readStoredFuelType);
   const [fuelPrices, setFuelPrices] = useState([]);
   const [selectedArea, setSelectedArea] = useState(initialAreaSelection.area);
-  const [selectedFuelType, setSelectedFuelType] = useState("");
+  const [selectedFuelType, setSelectedFuelType] = useState(initialFuelTypeSelection.fuelType);
   const [fetchedAt, setFetchedAt] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState("");
   const [areaStorageError, setAreaStorageError] = useState(initialAreaSelection.error);
+  const [fuelTypeStorageError, setFuelTypeStorageError] = useState(initialFuelTypeSelection.error);
   const fuelPriceRequestRef = useRef(null);
 
   const loadFuelPrices = useCallback(async () => {
@@ -331,6 +482,16 @@ function FuelPricePage({ onNavigate }) {
       .sort((a, b) => a.localeCompare(b)),
     [fuelPrices],
   );
+  const fuelTypeOptions = useMemo(() => {
+    const availableFuelTypes = new Set(fuelTypes);
+    return [
+      { value: "", label: "All fuel types" },
+      ...(selectedFuelType && !availableFuelTypes.has(selectedFuelType)
+        ? [{ value: selectedFuelType, label: selectedFuelType }]
+        : []),
+      ...fuelTypes.map((fuelType) => ({ value: fuelType, label: fuelType })),
+    ];
+  }, [fuelTypes, selectedFuelType]);
   const visibleFuelPrices = useMemo(() => {
     return fuelPrices
       .filter((row) => {
@@ -373,25 +534,19 @@ function FuelPricePage({ onNavigate }) {
     }
   }
 
-  function handleAreaTabKeyDown(event, currentIndex) {
-    let nextIndex;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      nextIndex = (currentIndex + 1) % fuelAreas.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      nextIndex = (currentIndex - 1 + fuelAreas.length) % fuelAreas.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = fuelAreas.length - 1;
-    } else {
-      return;
+  function selectFuelType(fuelType) {
+    setSelectedFuelType(fuelType);
+    try {
+      if (fuelType) {
+        window.localStorage.setItem(fuelTypeSelectionStorageKey, fuelType);
+      } else {
+        window.localStorage.removeItem(fuelTypeSelectionStorageKey);
+      }
+      setFuelTypeStorageError("");
+    } catch (storageError) {
+      console.error("Unable to save the selected fuel type:", storageError);
+      setFuelTypeStorageError("Your fuel type selection could not be saved in this browser.");
     }
-
-    event.preventDefault();
-    selectFuelArea(fuelAreas[nextIndex].id);
-    event.currentTarget.parentElement
-      ?.querySelectorAll('[role="tab"]')[nextIndex]
-      ?.focus();
   }
 
   return (
@@ -417,44 +572,29 @@ function FuelPricePage({ onNavigate }) {
           </div>
         </div>
         <div className="fuel-controls">
-          <div className="fuel-location-tabs" role="tablist" aria-label="Fuel price location">
-            {fuelAreas.map((area, index) => (
-              <button
-                key={area.id}
-                id={`fuel-area-tab-${area.id}`}
-                className={`train-station-tab${selectedArea === area.id ? " is-active" : ""}`}
-                type="button"
-                role="tab"
-                aria-selected={selectedArea === area.id}
-                aria-controls="fuel-prices-panel"
-                tabIndex={selectedArea === area.id ? 0 : -1}
-                onClick={() => selectFuelArea(area.id)}
-                onKeyDown={(event) => handleAreaTabKeyDown(event, index)}
-              >
-                {area.name}
-              </button>
-            ))}
-          </div>
-          <label className="fuel-type-filter">
-            <span>Fuel type</span>
-            <select
-              value={selectedFuelType}
-              onChange={(event) => setSelectedFuelType(event.target.value)}
-            >
-              <option value="">All fuel types</option>
-              {fuelTypes.map((fuelType) => (
-                <option key={fuelType} value={fuelType}>{fuelType}</option>
-              ))}
-            </select>
-          </label>
+          <FuelFilterDropdown
+            label="Location"
+            icon="fa-location-dot"
+            selectedValue={selectedArea}
+            options={fuelAreas.map(({ id, name }) => ({ value: id, label: name }))}
+            onApply={selectFuelArea}
+          />
+          <FuelFilterDropdown
+            label="Fuel type"
+            icon="fa-gas-pump"
+            selectedValue={selectedFuelType}
+            options={fuelTypeOptions}
+            onApply={selectFuelType}
+          />
         </div>
         {error && <div className="error fuel-error" role="alert">{error}</div>}
         {areaStorageError && <div className="error fuel-error" role="alert">{areaStorageError}</div>}
+        {fuelTypeStorageError && <div className="error fuel-error" role="alert">{fuelTypeStorageError}</div>}
         <div
           className="fuel-table-scroll"
           id="fuel-prices-panel"
-          role="tabpanel"
-          aria-labelledby={`fuel-area-tab-${selectedArea}`}
+          role="region"
+          aria-label="Filtered fuel prices"
           tabIndex={0}
         >
           <table className="fuel-price-table">
@@ -934,7 +1074,7 @@ function CarParkPage({ onNavigate }) {
               setIsSuburbMenuOpen(true);
             }}
           >
-            <span className="suburb-icon" aria-hidden="true">⌖</span>
+            <i className="suburb-icon fa-solid fa-location-dot" aria-hidden="true" />
             <span>Suburbs</span>
             <span className="suburb-count">
               {selectedSuburbs === null ? "All" : `${selectedSuburbCount}/${suburbs.length}`}

@@ -198,11 +198,11 @@ h1 { margin: 0 0 8px; color: var(--ink); font-size: clamp(30px, 4vw, 40px); font
 .fuel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 21px 22px 17px; }
 .fuel-heading-meta { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
 .fuel-result-count { padding: 6px 10px; border: 1px solid #e4ede7; border-radius: 999px; background: #f7faf8; color: #52665a; font-size: 11px; font-weight: 700; }
-.fuel-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 250px); align-items: end; gap: 13px; padding: 0 22px 17px; border-bottom: 1px solid #e8efea; }
-.fuel-location-tabs { display: flex; min-width: 0; align-items: center; gap: 8px; overflow-x: auto; }
-.fuel-location-tabs .train-station-tab { flex: 0 0 auto; }
-.fuel-type-filter { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #52665a; font-size: 10px; font-weight: 700; }
-.fuel-type-filter select { width: 100%; min-height: 40px; padding: 0 11px; border: 1px solid #dce8df; border-radius: 9px; background: #fff; color: var(--ink); font-size: 12px; }
+.fuel-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 13px; padding: 0 22px 17px; border-bottom: 1px solid #e8efea; }
+.suburb-trigger.fuel-filter-trigger { width: 100%; justify-content: space-between; color: var(--ink); font-weight: 600; box-shadow: none; }
+.suburb-trigger.fuel-filter-trigger:hover { box-shadow: none; transform: none; }
+.fuel-filter-trigger .suburb-count { min-width: 0; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fuel-filter-options .suburb-option { font-size: 13px; }
 .fuel-table-scroll { overflow-x: auto; }
 .fuel-price-table { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; text-align: left; }
 .fuel-price-table th { padding: 12px 14px; background: #123f40; color: #f5fbf8; font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
@@ -258,10 +258,14 @@ h1 { margin: 0 0 8px; color: var(--ink); font-size: clamp(30px, 4vw, 40px); font
 .suburb-hint { max-width: 100%; color: var(--muted); font-size: 12px; text-align: right; }
 .suburb-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(19 34 27 / 52%); backdrop-filter: blur(3px); animation: suburb-backdrop-in 140ms ease-out; }
 .suburb-menu { display: flex; flex-direction: column; width: min(560px, 100%); max-height: min(680px, calc(100vh - 40px)); overflow: hidden; border: 1px solid rgb(255 255 255 / 70%); border-radius: 18px; background: var(--surface); box-shadow: 0 24px 70px rgb(12 28 19 / 28%); animation: suburb-dialog-in 180ms ease-out; }
+.suburb-menu.fuel-filter-menu { width: min(400px, calc(100vw - 40px)); max-height: min(480px, calc(100vh - 40px)); border-radius: 14px; }
 .suburb-menu-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 26px 19px; border-bottom: 1px solid #e8efea; background: linear-gradient(135deg, #f0f7f2 0%, #fff 80%); }
+.fuel-filter-menu .suburb-menu-heading { gap: 12px; padding: 16px 18px 13px; }
 .suburb-dialog-eyebrow { color: #498064; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
 .suburb-menu-heading h2 { margin: 7px 0 4px; color: var(--ink); font-size: 21px; letter-spacing: -.3px; }
+.fuel-filter-menu .suburb-menu-heading h2 { margin: 5px 0 3px; font-size: 18px; }
 .suburb-menu-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.fuel-filter-menu .suburb-menu-heading p { font-size: 12px; }
 .suburb-close { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; padding: 0; border: 1px solid #e1eae4; border-radius: 9px; background: #fff; color: #53665b; font-size: 22px; line-height: 1; cursor: pointer; transition: background 120ms ease, border-color 120ms ease; }
 .suburb-close:hover { border-color: #b8d0c0; background: #f2f8f4; }
 .suburb-menu-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 26px; border-bottom: 1px solid #edf2ee; }
@@ -270,13 +274,17 @@ h1 { margin: 0 0 8px; color: var(--ink); font-size: clamp(30px, 4vw, 40px); font
 .suburb-menu-actions button { min-height: 32px; padding: 0 10px; border: 1px solid #dce8df; border-radius: 7px; background: #fff; color: #3e6650; font-size: 12px; font-weight: 600; cursor: pointer; }
 .suburb-menu-actions button:hover { border-color: #9cbeaa; background: #f0f7f2; }
 .suburb-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 auto; gap: 5px 8px; min-height: 0; max-height: 50vh; overflow-y: auto; padding: 17px 20px; }
+.fuel-filter-menu .suburb-options { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); max-height: min(40vh, 280px); padding: 10px 14px; gap: 4px 6px; }
+.fuel-filter-menu .suburb-option { min-height: 36px; padding: 0 8px; }
 .suburb-option { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 11px; border: 1px solid #edf2ee; border-radius: 10px; background: #fff; color: #35493d; font-size: 14px; cursor: pointer; transition: border-color 120ms ease, background 120ms ease, transform 120ms ease; }
 .suburb-option:hover { border-color: #c9ded0; background: #f6faf7; transform: translateY(-1px); }
 .suburb-option:has(input:checked) { border-color: #d7e8dc; background: #f2f8f3; }
 .suburb-option input { width: 17px; height: 17px; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
 .suburb-empty { grid-column: 1 / -1; margin: 0; padding: 14px 10px; color: var(--muted); font-size: 13px; }
 .suburb-menu-footer { display: flex; justify-content: flex-end; gap: 9px; padding: 15px 20px; border-top: 1px solid #e8efea; background: #fbfdfb; }
+.fuel-filter-menu .suburb-menu-footer { padding: 10px 14px; }
 .suburb-cancel, .suburb-save { min-height: 40px; padding: 0 16px; border-radius: 8px; font-size: 13px; font-weight: 650; cursor: pointer; transition: background 120ms ease, transform 120ms ease; }
+.fuel-filter-menu .suburb-cancel, .fuel-filter-menu .suburb-save { min-height: 36px; padding: 0 12px; font-size: 12px; }
 .suburb-cancel { border: 1px solid #dce8df; background: #fff; color: #52665a; }
 .suburb-cancel:hover { background: #f3f7f4; }
 .suburb-save { border: 1px solid var(--accent); background: linear-gradient(180deg, #0f7a68 0%, #0b6859 100%); color: #fff; box-shadow: 0 8px 18px rgb(15 95 80 / 18%); }
@@ -529,18 +537,24 @@ tbody tr.availability-critical:hover { background: #f1c5c1; }
   }
   .suburb-hint { font-size: 11px; }
   .suburb-menu { border-radius: 14px; }
+  .suburb-menu.fuel-filter-menu { width: min(400px, calc(100vw - 40px)); }
   .suburb-menu-heading { padding: 18px 16px 14px; }
   .suburb-menu-actions { align-items: flex-start; flex-direction: column; padding: 12px 16px; }
   .suburb-menu-actions > div { width: 100%; }
   .suburb-menu-actions button { flex: 1; }
   .suburb-options { grid-template-columns: 1fr; padding: 12px; }
+  .fuel-filter-menu .suburb-options { grid-template-columns: 1fr; max-height: min(35vh, 240px); padding: 8px 12px; }
   .suburb-menu-footer { padding: 12px 14px; }
   .suburb-cancel, .suburb-save { flex: 1; }
   .train-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding-top: 16px; padding-bottom: 12px; }
   .train-heading-meta { width: 100%; justify-content: space-between; gap: 8px; }
   .fuel-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding-top: 16px; padding-bottom: 14px; }
   .fuel-heading-meta { width: 100%; justify-content: space-between; }
-  .fuel-controls { grid-template-columns: 1fr; gap: 10px; padding-bottom: 14px; }
+  .fuel-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 10px 14px; }
+  .suburb-trigger.fuel-filter-trigger { gap: 5px; min-height: 42px; padding-right: 8px; padding-left: 8px; }
+  .fuel-filter-trigger .suburb-icon { font-size: 14px; }
+  .fuel-filter-trigger .suburb-count { flex: 1 1 auto; max-width: calc(100% - 18px); padding: 3px 5px; font-size: 9px; text-align: center; }
+  .fuel-filter-trigger .suburb-chevron { font-size: 14px; }
   .fuel-error { margin-right: 16px; margin-left: 16px; }
   .train-tooltip { padding: 12px; font-size: 14px; line-height: 1.5; }
   .train-section > .error { margin-right: 16px; margin-left: 16px; }
