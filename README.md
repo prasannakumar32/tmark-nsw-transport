@@ -2,11 +2,11 @@
 
 The application is split into three independently deployable parts:
 
-1. **Workflow** (`backend/workflow/`) — reads live parking occupancy from TfNSW, transforms it, and upserts it to Supabase on the configured schedule.
+1. **Workflows** (`backend/workflow/`) — read live parking occupancy and train departures from TfNSW, and NSW fuel prices from FuelCheck; they transform the data and upsert it to Supabase on their configured schedules.
 2. **API** (`backend/api/`) — reads the saved data from Supabase and exposes JSON endpoints.
 3. **Frontend** — a static React site that calls the REST API. It can be hosted on any static hosting provider.
 
-The data path is **TfNSW → workflow → Supabase → API → frontend**. The workflow does not serve API requests or web files; the API does not run the sync process; and the frontend contains no Supabase or TfNSW credentials. Shared backend configuration and Supabase helpers live in `backend/shared/`.
+The data path is **TfNSW/FuelCheck → workflows → Supabase → API → frontend**. The workflows do not serve API requests or web files; the API does not run sync processes; and the frontend contains no Supabase or upstream API credentials. Shared backend configuration and Supabase helpers live in `backend/shared/`.
 
 Requires Node.js 18 or newer.
 
@@ -14,14 +14,15 @@ Requires Node.js 18 or newer.
 
 1. Create or open the Supabase project at `https://iaqwzvnjpfdojnbrlgpz.supabase.co`.
 2. Ensure the project has a `public.car_spots` table with the columns `id`, `facility_id`, `facility_name`, `suburb`, `address`, `total_spots`, `occupied`, `available`, `message_date`, and `updated_at`.
-3. Create a Transport for NSW API key at https://opendata.transport.nsw.gov.au.
-4. Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and set `TFNSW_API_KEY` and `SUPABASE_SECRET_KEY`. The local file can configure both backend processes; in production configure each service's variables separately.
-5. Install dependencies from the repository root:
+3. Create a Transport for NSW API key at https://opendata.transport.nsw.gov.au and configure NSW FuelCheck API credentials.
+4. Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and set `TFNSW_API_KEY`, `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, and `SUPABASE_SECRET_KEY`. The local file can configure backend processes; in production configure each service's variables separately.
+5. Ensure `public.fuel_prices` exists with the columns `id`, `stationcode`, `stationname`, `address`, `brand`, `fueltype`, `price`, `lastupdated`, and `updated_at`, plus a unique index on `(stationcode, fueltype)`.
+6. Install dependencies from the repository root:
 
    ```sh
    npm install
    ```
-6. Build the frontend bundle for local development:
+7. Build the frontend bundle for local development:
 
    ```sh
    npm run build:dev --workspace=frontend
@@ -48,7 +49,7 @@ npm run build
 
 Deploy `frontend/dist` to a static hosting provider. `API_BASE_URL` is embedded in the frontend bundle at build time and must be an API origin, without a trailing slash. If the frontend is served with `frontend/serve.js`, set the same `API_BASE_URL` in the serving process so its Content Security Policy allows the API origin. If the frontend and API are on the same origin behind a reverse proxy, it can be set to an empty string so requests use `/api`.
 
-Deploy the backend as two separate Node.js processes using the repository root:
+Deploy the backend services as separate Node.js processes using the repository root:
 
 ```sh
 npm run start:api
@@ -70,6 +71,8 @@ Configure these on the **car-park worker** service:
 
 Keep the Supabase key server-side; never add it to frontend build variables. Run exactly one car-park worker instance to avoid duplicate TfNSW polling. Use the platform's process manager to restart it if it exits.
 
+Deploy one **fuel price worker** process with `npm run start:fuel-worker`. Configure `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, `FUELCHECK_BASE_URL` (optional; defaults to `https://api.onegov.nsw.gov.au`), and the Supabase credentials. It fetches a fresh access token per run and refreshes the full NSW price list on startup and every four hours. Run exactly one instance.
+
 ### PM2 train worker
 
 Run exactly one train worker instance:
@@ -87,6 +90,7 @@ Do not run `pm2 start npm --name tmark-train-worker` repeatedly. That command ca
 ## REST endpoints
 
 - `GET /api/carparks` — current car park rows and `fetchedAt` timestamp.
+- `GET /api/fuel-prices` — current fuel prices from Supabase, returned as `fuelPrices` with `fetchedAt`.
 - `GET /api/health` — API process health.
 
 The API allows browser access only from the origins configured by `CORS_ORIGIN`. Its local default is `http://localhost:9000,http://127.0.0.1:9000`.

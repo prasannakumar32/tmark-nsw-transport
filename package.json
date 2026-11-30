@@ -15,9 +15,11 @@
     "start:api": "node backend/api/server.js",
     "start:carpark-worker": "node backend/workflow/carpark-worker.js",
     "start:train-worker": "node backend/workflow/train-worker.js",
+    "start:fuel-worker": "node backend/workflow/fuel-price-worker.js",
     "dev:api": "node --watch backend/api/server.js",
     "dev:carpark-worker": "node --watch backend/workflow/carpark-worker.js",
     "dev:train-worker": "node --watch backend/workflow/train-worker.js",
+    "dev:fuel-worker": "node --watch backend/workflow/fuel-price-worker.js",
     "dev:frontend": "npm run build:dev --workspace=frontend && npm run serve --workspace=frontend"
   }
 }

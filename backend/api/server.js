@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { backendDir, requiredEnv, supabaseKey, supabaseUrl } from "../shared/env.js";
-import { readCarparks, readDepartures } from "../shared/supabase.js";
+import { readCarparks, readDepartures, readFuelPrices } from "../shared/supabase.js";
 
 const trainConfigPath = path.join(backendDir, "workflow", "train-config.json");
 const trainConfig = JSON.parse(fs.readFileSync(trainConfigPath, "utf8"));
@@ -79,6 +79,19 @@ async function handleRequest(req, res) {
     } catch (error) {
       console.error("Unable to load car parks from Supabase:", error.message);
       return sendUpstreamError(res, error, "Unable to load car park data from the upstream service.");
+    }
+  }
+
+  if (req.method === "GET" && requestUrl.pathname === "/api/fuel-prices") {
+    try {
+      return sendJson(res, 200, {
+        source: "supabase",
+        fetchedAt: new Date().toISOString(),
+        fuelPrices: await readFuelPrices(),
+      });
+    } catch (error) {
+      console.error("Unable to load fuel prices from Supabase:", error.message);
+      return sendUpstreamError(res, error, "Unable to load fuel prices from the upstream service.");
     }
   }
 

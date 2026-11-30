@@ -114,7 +114,7 @@ function DashboardHeader({ activePage, onNavigate }) {
     ? "Live car park availability to help you plan your journey."
     : activePage === "train"
       ? "Live departures, platform information, and service updates."
-      : "Fuel Price";
+      : "Compare fuel prices across NSW stations.";
 
   return (
     <header className="head">
@@ -155,10 +155,203 @@ function DashboardHeader({ activePage, onNavigate }) {
   );
 }
 
-function EmptyServicePage({ activePage, onNavigate }) {
+function formatFuelPrice(value) {
+  if (value == null || value === "") return "—";
+  const price = Number(value);
+  if (!Number.isFinite(price)) return "—";
+  return `${price.toLocaleString("en-AU", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}¢/L`;
+}
+
+function formatFuelTimestamp(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Australia/Sydney",
+  }).format(date);
+}
+
+function FuelPricePage({ onNavigate }) {
+  const [fuelPrices, setFuelPrices] = useState([]);
+  const [search, setSearch] = useState("");
+  const [selectedFuelType, setSelectedFuelType] = useState("");
+  const [fetchedAt, setFetchedAt] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const fuelPriceRequestRef = useRef(null);
+
+  const loadFuelPrices = useCallback(async () => {
+    if (fuelPriceRequestRef.current) return;
+    const controller = new AbortController();
+    fuelPriceRequestRef.current = controller;
+    setIsLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${process.env.API_BASE_URL}/api/fuel-prices`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || `Request failed (${response.status})`);
+      }
+      if (!payload || !Array.isArray(payload.fuelPrices)) {
+        throw new Error("The fuel price list is invalid.");
+      }
+      setFuelPrices(payload.fuelPrices);
+      setFetchedAt(payload.fetchedAt ?? null);
+      setHasLoaded(true);
+    } catch (loadError) {
+      if (loadError.name !== "AbortError") {
+        setError(loadError instanceof Error ? loadError.message : "Unable to load fuel prices.");
+      }
+    } finally {
+      if (fuelPriceRequestRef.current === controller) {
+        fuelPriceRequestRef.current = null;
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFuelPrices();
+    const intervalId = window.setInterval(loadFuelPrices, 5 * 60_000);
+    return () => {
+      window.clearInterval(intervalId);
+      fuelPriceRequestRef.current?.abort();
+      fuelPriceRequestRef.current = null;
+    };
+  }, [loadFuelPrices]);
+
+  const fuelTypes = useMemo(
+    () => [...new Set(fuelPrices.map((row) => row.fueltype).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b)),
+    [fuelPrices],
+  );
+  const visibleFuelPrices = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return fuelPrices
+      .filter((row) => !selectedFuelType || row.fueltype === selectedFuelType)
+      .filter((row) => !query || [
+        row.stationname,
+        row.address,
+        row.brand,
+        row.stationcode,
+      ].some((value) => String(value ?? "").toLocaleLowerCase().includes(query)))
+      .sort((a, b) => {
+        const priceA = a.price == null || a.price === "" ? Number.NaN : Number(a.price);
+        const priceB = b.price == null || b.price === "" ? Number.NaN : Number(b.price);
+        const priceDifference = Number.isFinite(priceA) && Number.isFinite(priceB)
+          ? priceA - priceB
+          : Number.isFinite(priceA) ? -1 : Number.isFinite(priceB) ? 1 : 0;
+        return priceDifference || String(a.stationname ?? "").localeCompare(String(b.stationname ?? ""));
+      });
+  }, [fuelPrices, search, selectedFuelType]);
+
+  const formattedFetchTime = formatFetchTime(fetchedAt);
+
   return (
     <main className="page">
-      <DashboardHeader activePage={activePage} onNavigate={onNavigate} />
+      <DashboardHeader activePage="fuel-price" onNavigate={onNavigate} />
+      <p
+        className="last-updated"
+        aria-live="polite"
+        aria-label={formattedFetchTime ? `Last updated ${formattedFetchTime}` : "Last updated time unavailable"}
+      >
+        Last updated: {formattedFetchTime || "—"}
+      </p>
+      <section className="fuel-section" aria-label="NSW fuel prices">
+        <div className="fuel-heading">
+          <div className="filter-copy">
+            <span className="section-eyebrow">NSW FUEL PRICES</span>
+            <span className="filter-caption">Search stations or filter by fuel type. Lowest prices appear first.</span>
+          </div>
+          <div className="fuel-heading-meta">
+            <span className="fuel-result-count" aria-live="polite">
+              {visibleFuelPrices.length} {visibleFuelPrices.length === 1 ? "price" : "prices"}
+            </span>
+            <button
+              className="fuel-refresh"
+              type="button"
+              onClick={loadFuelPrices}
+              disabled={isLoading}
+            >
+              <i className={`fa-solid fa-rotate${isLoading ? " fa-spin" : ""}`} aria-hidden="true" />
+              {isLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+        </div>
+        <div className="fuel-controls">
+          <label className="fuel-search">
+            <span>Search stations</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Station, address, or brand"
+            />
+          </label>
+          <label className="fuel-type-filter">
+            <span>Fuel type</span>
+            <select
+              value={selectedFuelType}
+              onChange={(event) => setSelectedFuelType(event.target.value)}
+            >
+              <option value="">All fuel types</option>
+              {fuelTypes.map((fuelType) => (
+                <option key={fuelType} value={fuelType}>{fuelType}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {error && <div className="error fuel-error" role="alert">{error}</div>}
+        <div className="fuel-table-scroll">
+          <table className="fuel-price-table">
+            <thead>
+              <tr>
+                <th scope="col">Station</th>
+                <th scope="col">Brand</th>
+                <th scope="col">Fuel type</th>
+                <th scope="col" className="fuel-price-cell">Price</th>
+                <th scope="col">Price updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleFuelPrices.map((row) => (
+                <tr key={`${row.stationcode}:${row.fueltype}`}>
+                  <td>
+                    <span className="fuel-station-name">{row.stationname || "Unknown station"}</span>
+                    <span className="fuel-station-address">{row.address || "Address unavailable"}</span>
+                  </td>
+                  <td>{row.brand || "—"}</td>
+                  <td><span className="fuel-type-badge">{row.fueltype || "—"}</span></td>
+                  <td className="fuel-price-cell">{formatFuelPrice(row.price)}</td>
+                  <td>{formatFuelTimestamp(row.lastupdated)}</td>
+                </tr>
+              ))}
+              {!visibleFuelPrices.length && (
+                <tr>
+                  <td className="fuel-empty" colSpan={5}>
+                    {isLoading && !hasLoaded
+                      ? "Loading fuel prices..."
+                      : fuelPrices.length
+                        ? "No prices match your search."
+                        : "No fuel prices are currently available."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   );
 }
@@ -852,7 +1045,7 @@ export default function App() {
   if (pathname === "/") return <CarParkPage onNavigate={navigate} />;
   if (pathname === "/train") return <TrainPage onNavigate={navigate} />;
   if (pathname === "/fuel-price") {
-    return <EmptyServicePage activePage="fuel-price" onNavigate={navigate} />;
+    return <FuelPricePage onNavigate={navigate} />;
   }
   return <NotFoundPage onNavigate={navigate} />;
 }

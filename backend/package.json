@@ -9,9 +9,11 @@
     "start:api": "node api/server.js",
     "start:carpark-worker": "node workflow/carpark-worker.js",
     "start:train-worker": "node workflow/train-worker.js",
+    "start:fuel-worker": "node workflow/fuel-price-worker.js",
     "dev:api": "node --watch api/server.js",
     "dev:carpark-worker": "node --watch workflow/carpark-worker.js",
-    "dev:train-worker": "node --watch workflow/train-worker.js"
+    "dev:train-worker": "node --watch workflow/train-worker.js",
+    "dev:fuel-worker": "node --watch workflow/fuel-price-worker.js"
   },
   "engines": {
     "node": ">=18"

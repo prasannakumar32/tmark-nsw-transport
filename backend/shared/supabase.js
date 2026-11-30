@@ -122,6 +122,41 @@ export async function readDepartures(stopId) {
   });
 }
 
+export async function readFuelPrices() {
+  const pageSize = 1000;
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const url = tableUrl("fuel_prices");
+    url.searchParams.set(
+      "select",
+      "stationcode,stationname,address,brand,fueltype,price,lastupdated,updated_at",
+    );
+    url.searchParams.set("order", "stationname.asc,fueltype.asc,stationcode.asc");
+    const page = await requestJson(url, {
+      headers: supabaseHeaders({
+        "Range-Unit": "items",
+        Range: `${offset}-${offset + pageSize - 1}`,
+      }),
+    }, "Supabase");
+    if (!Array.isArray(page)) throw new Error("Supabase returned an invalid fuel price list.");
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+export async function upsertFuelPrices(fuelPrices) {
+  const url = tableUrl("fuel_prices");
+  url.searchParams.set("on_conflict", "stationcode,fueltype");
+  await requestJson(url, {
+    method: "POST",
+    headers: supabaseHeaders({
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    }),
+    body: JSON.stringify(fuelPrices),
+  }, "Supabase");
+}
+
 export async function syncDepartures(stopId, scannedAt, departures) {
   const url = new URL("/rest/v1/rpc/sync_train_departures", requiredEnv(supabaseUrl, "SUPABASE_URL"));
   await requestJson(url, {

@@ -194,6 +194,37 @@ h1 { margin: 0 0 8px; color: var(--ink); font-size: clamp(30px, 4vw, 40px); font
 .train-unavailable { color: #9aa79f; }
 .train-empty { margin: 0; padding: 38px 20px; color: var(--muted); font-size: 13px; text-align: center; }
 .train-section > .error { margin: 14px 22px 0; }
+.fuel-section { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: rgba(255, 255, 255, .94); box-shadow: var(--shadow); }
+.fuel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 21px 22px 17px; }
+.fuel-heading-meta { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
+.fuel-result-count { padding: 6px 10px; border: 1px solid #e4ede7; border-radius: 999px; background: #f7faf8; color: #52665a; font-size: 11px; font-weight: 700; }
+.fuel-refresh { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #cfe2d7; border-radius: 9px; background: #f5faf7; color: var(--accent-deep); font-size: 11px; font-weight: 700; cursor: pointer; }
+.fuel-refresh:hover:not(:disabled) { border-color: #9dc8b6; background: #edf7f1; }
+.fuel-refresh:disabled { opacity: .65; cursor: wait; }
+.fuel-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 250px); gap: 13px; padding: 0 22px 17px; border-bottom: 1px solid #e8efea; }
+.fuel-search, .fuel-type-filter { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: #52665a; font-size: 10px; font-weight: 700; }
+.fuel-search input, .fuel-type-filter select { width: 100%; min-height: 40px; padding: 0 11px; border: 1px solid #dce8df; border-radius: 9px; background: #fff; color: var(--ink); font-size: 12px; }
+.fuel-search input::placeholder { color: #8a9b91; }
+.fuel-table-scroll { overflow-x: auto; }
+.fuel-price-table { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; text-align: left; }
+.fuel-price-table th { padding: 12px 14px; background: #123f40; color: #f5fbf8; font-size: 10px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.fuel-price-table th:first-child { width: 34%; }
+.fuel-price-table th:nth-child(2) { width: 17%; }
+.fuel-price-table th:nth-child(3) { width: 17%; }
+.fuel-price-table th:nth-child(4) { width: 15%; }
+.fuel-price-table th:last-child { width: 17%; }
+.fuel-price-table td { padding: 12px 14px; border-bottom: 1px solid #edf2ee; color: #34463d; font-size: 12px; vertical-align: middle; }
+.fuel-price-table tbody tr { background: #fff; }
+.fuel-price-table tbody tr:nth-child(even) { background: #f8fbf9; }
+.fuel-price-table tbody tr:hover { background: #eef7f2; }
+.fuel-price-table tbody tr:last-child td { border-bottom: 0; }
+.fuel-station-name, .fuel-station-address { display: block; }
+.fuel-station-name { color: #233d33; font-size: 12px; font-weight: 750; }
+.fuel-station-address { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.fuel-type-badge { display: inline-block; padding: 5px 8px; border: 1px solid #dfeae5; border-radius: 7px; background: #f4f8f5; color: #355648; font-size: 10px; font-weight: 700; }
+.fuel-price-cell { color: var(--accent-deep) !important; font-size: 14px !important; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.fuel-empty { padding: 38px 20px !important; color: var(--muted) !important; font-size: 13px !important; text-align: center; }
+.fuel-error { margin: 14px 22px; }
 .station-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: start; gap: 15px; margin: 0 0 12px; padding: 0 2px; }
 .filter-copy { display: flex; flex: 1; flex-direction: column; gap: 5px; }
 .filter-caption { color: var(--muted); font-size: 12px; }
@@ -450,6 +481,8 @@ tbody tr.availability-critical:hover { background: #f1c5c1; }
   .suburb-trigger { flex: 0 0 auto; justify-content: center; }
   .suburb-hint { padding-left: 0; }
   .train-heading { padding-right: 16px; padding-left: 16px; }
+  .fuel-heading { padding-right: 16px; padding-left: 16px; }
+  .fuel-controls { padding-right: 16px; padding-left: 16px; }
   .train-station-tabs { overflow-x: auto; padding-right: 16px; padding-left: 16px; }
   .train-station-tab { flex: 0 0 auto; }
   .train-table { min-width: 790px; }
@@ -506,6 +539,11 @@ tbody tr.availability-critical:hover { background: #f1c5c1; }
   .suburb-cancel, .suburb-save { flex: 1; }
   .train-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding-top: 16px; padding-bottom: 12px; }
   .train-heading-meta { width: 100%; justify-content: space-between; gap: 8px; }
+  .fuel-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding-top: 16px; padding-bottom: 14px; }
+  .fuel-heading-meta { width: 100%; justify-content: space-between; }
+  .fuel-controls { grid-template-columns: 1fr; gap: 10px; padding-bottom: 14px; }
+  .fuel-refresh { min-width: 92px; }
+  .fuel-error { margin-right: 16px; margin-left: 16px; }
   .train-tooltip { padding: 12px; font-size: 14px; line-height: 1.5; }
   .train-section > .error { margin-right: 16px; margin-left: 16px; }
 }
@@ -525,6 +563,19 @@ tbody tr.availability-critical:hover { background: #f1c5c1; }
 @media (max-width: 600px) {
   table { min-width: 0; }
   .train-section, .train-table-scroll { overflow: visible; }
+  .fuel-table-scroll { overflow: visible; }
+  .fuel-price-table { min-width: 0; table-layout: fixed; }
+  .fuel-price-table th:nth-child(2), .fuel-price-table td:nth-child(2),
+  .fuel-price-table th:last-child, .fuel-price-table td:last-child { display: none; }
+  .fuel-price-table th:first-child { width: 52%; }
+  .fuel-price-table th:nth-child(3) { width: 27%; }
+  .fuel-price-table th:nth-child(4) { width: 21%; }
+  .fuel-price-table th, .fuel-price-table td { padding: 9px 7px; }
+  .fuel-price-table th { font-size: 8px; letter-spacing: .02em; }
+  .fuel-price-table td { font-size: 10px; overflow-wrap: anywhere; }
+  .fuel-price-cell { font-size: 11px !important; }
+  .fuel-station-name { font-size: 10px; }
+  .fuel-station-address { font-size: 9px; }
   .tablewrap th:nth-child(2), .tablewrap td:nth-child(2),
   .tablewrap th:nth-child(3), .tablewrap td:nth-child(3),
   .tablewrap th:nth-child(4), .tablewrap td:nth-child(4) { display: none; }
