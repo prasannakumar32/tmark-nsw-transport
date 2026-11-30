@@ -414,15 +414,6 @@ function FuelPricePage({ onNavigate }) {
             <span className="fuel-result-count" aria-live="polite">
               {visibleFuelPrices.length} {visibleFuelPrices.length === 1 ? "price" : "prices"}
             </span>
-            <button
-              className="fuel-refresh"
-              type="button"
-              onClick={loadFuelPrices}
-              disabled={isLoading}
-            >
-              <i className={`fa-solid fa-rotate${isLoading ? " fa-spin" : ""}`} aria-hidden="true" />
-              {isLoading ? "Refreshing..." : "Refresh"}
-            </button>
           </div>
         </div>
         <div className="fuel-controls">

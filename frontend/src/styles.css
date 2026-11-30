@@ -198,9 +198,6 @@ h1 { margin: 0 0 8px; color: var(--ink); font-size: clamp(30px, 4vw, 40px); font
 .fuel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 21px 22px 17px; }
 .fuel-heading-meta { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
 .fuel-result-count { padding: 6px 10px; border: 1px solid #e4ede7; border-radius: 999px; background: #f7faf8; color: #52665a; font-size: 11px; font-weight: 700; }
-.fuel-refresh { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #cfe2d7; border-radius: 9px; background: #f5faf7; color: var(--accent-deep); font-size: 11px; font-weight: 700; cursor: pointer; }
-.fuel-refresh:hover:not(:disabled) { border-color: #9dc8b6; background: #edf7f1; }
-.fuel-refresh:disabled { opacity: .65; cursor: wait; }
 .fuel-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 250px); align-items: end; gap: 13px; padding: 0 22px 17px; border-bottom: 1px solid #e8efea; }
 .fuel-location-tabs { display: flex; min-width: 0; align-items: center; gap: 8px; overflow-x: auto; }
 .fuel-location-tabs .train-station-tab { flex: 0 0 auto; }
@@ -544,7 +541,6 @@ tbody tr.availability-critical:hover { background: #f1c5c1; }
   .fuel-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding-top: 16px; padding-bottom: 14px; }
   .fuel-heading-meta { width: 100%; justify-content: space-between; }
   .fuel-controls { grid-template-columns: 1fr; gap: 10px; padding-bottom: 14px; }
-  .fuel-refresh { min-width: 92px; }
   .fuel-error { margin-right: 16px; margin-left: 16px; }
   .train-tooltip { padding: 12px; font-size: 14px; line-height: 1.5; }
   .train-section > .error { margin-right: 16px; margin-left: 16px; }
