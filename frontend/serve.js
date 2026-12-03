@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 const distDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "dist");
@@ -8,8 +10,15 @@ const host = process.env.HOST || "127.0.0.1";
 const port = Number(process.env.FRONTEND_PORT || 9000);
 const configuredApiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:4000";
 const apiUrl = configuredApiBaseUrl ? new URL(configuredApiBaseUrl) : null;
+const apiProxyTarget = new URL(process.env.API_PROXY_TARGET ?? "http://127.0.0.1:4000");
 if (apiUrl && !["http:", "https:"].includes(apiUrl.protocol)) {
   throw new Error("API_BASE_URL must use HTTP or HTTPS.");
+}
+if (!["http:", "https:"].includes(apiProxyTarget.protocol)
+  || apiProxyTarget.pathname !== "/"
+  || apiProxyTarget.search
+  || apiProxyTarget.hash) {
+  throw new Error("API_PROXY_TARGET must be an HTTP or HTTPS origin without a path.");
 }
 const apiConnectSource = apiUrl?.origin ?? "'self'";
 const contentSecurityPolicy = [
@@ -47,6 +56,49 @@ const server = createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
+
+  let requestUrl;
+  try {
+    requestUrl = new URL(req.url ?? "/", `http://${req.headers.host ?? host}`);
+  } catch {
+    res.writeHead(400);
+    return res.end("Invalid URL");
+  }
+
+  if (requestUrl.pathname === "/api" || requestUrl.pathname.startsWith("/api/")) {
+    if (req.method !== "GET" && req.method !== "OPTIONS") {
+      res.writeHead(405, { Allow: "GET, OPTIONS" });
+      return res.end();
+    }
+
+    const targetUrl = new URL(`${requestUrl.pathname}${requestUrl.search}`, apiProxyTarget);
+    const headers = new Headers();
+    for (const name of ["accept", "origin", "access-control-request-method", "access-control-request-headers"]) {
+      const value = req.headers[name];
+      if (typeof value === "string") headers.set(name, value);
+    }
+
+    try {
+      const upstream = await fetch(targetUrl, { method: req.method, headers });
+      const responseHeaders = {};
+      for (const name of ["content-type", "cache-control", "retry-after", "vary"]) {
+        const value = upstream.headers.get(name);
+        if (value) responseHeaders[name] = value;
+      }
+      res.writeHead(upstream.status, responseHeaders);
+      if (upstream.body) {
+        await pipeline(Readable.fromWeb(upstream.body), res);
+      } else {
+        res.end();
+      }
+    } catch (error) {
+      console.error("Unable to proxy API request:", error);
+      if (res.headersSent) return res.destroy(error);
+      res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "API service is unavailable." }));
+    }
+    return;
+  }
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405, { Allow: "GET, HEAD" });

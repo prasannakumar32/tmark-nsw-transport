@@ -51,6 +51,8 @@ npm run build
 
 Deploy `frontend/dist` to a static hosting provider. `API_BASE_URL` is embedded in the frontend bundle at build time and must be an API origin, without a trailing slash. If the frontend is served with `frontend/serve.js`, set the same `API_BASE_URL` in the serving process so its Content Security Policy allows the API origin. If the frontend and API are on the same origin behind a reverse proxy, it can be set to an empty string so requests use `/api`.
 
+When serving the frontend with `frontend/serve.js`, same-origin `/api` requests are proxied to `http://127.0.0.1:4000` by default. Set `API_PROXY_TARGET` to the API service's reachable HTTP(S) origin if it runs on another host or port. The API service must be running; verify the proxy with `/api/health`, which should return `{"ok":true,"service":"api"}`.
+
 Deploy the backend services as separate Node.js processes using the repository root:
 
 ```sh
