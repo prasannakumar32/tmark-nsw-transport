@@ -11,6 +11,26 @@ const fuelAreas = [
   { id: "marsden-park", name: "Marsden Park" },
 ];
 
+async function readApiResponse(response) {
+  const responseText = await response.text();
+  let payload;
+  try {
+    payload = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    if (responseText.trimStart().startsWith("<")) {
+      throw new Error(
+        "The API returned an HTML page instead of JSON. Check that API_BASE_URL points to the REST API and that /api routes reach the API service.",
+      );
+    }
+    throw new Error("The API returned an invalid JSON response.");
+  }
+
+  if (!response.ok) {
+    throw new Error(payload?.error || `Request failed (${response.status})`);
+  }
+  return payload;
+}
+
 function readStoredTrainStation() {
   try {
     return { stopId: window.localStorage.getItem(trainStationStorageKey), error: "" };
@@ -445,10 +465,7 @@ function FuelPricePage({ onNavigate }) {
         headers: { Accept: "application/json" },
         signal: controller.signal,
       });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || `Request failed (${response.status})`);
-      }
+      const payload = await readApiResponse(response);
       if (!payload || !Array.isArray(payload.fuelPrices)) {
         throw new Error("The fuel price list is invalid.");
       }
@@ -721,8 +738,7 @@ function TrainPage({ onNavigate }) {
         const response = await fetch(`${process.env.API_BASE_URL}/api/trains/stations`, {
           headers: { Accept: "application/json" },
         });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+        const payload = await readApiResponse(response);
         if (!Array.isArray(payload.stations)) throw new Error("The train station list is invalid.");
         if (isMounted) {
           setStations(payload.stations);
@@ -785,8 +801,7 @@ function TrainPage({ onNavigate }) {
           `${process.env.API_BASE_URL}/api/trains?stopId=${encodeURIComponent(selectedStopId)}`,
           { headers: { Accept: "application/json" } },
         );
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+        const payload = await readApiResponse(response);
         if (!Array.isArray(payload.departures)) throw new Error("The train departure list is invalid.");
         if (isMounted) {
           setDepartures(payload.departures);
@@ -977,10 +992,7 @@ function CarParkPage({ onNavigate }) {
         headers: { Accept: "application/json" },
         signal: controller.signal,
       });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || `Request failed (${response.status})`);
-      }
+      const payload = await readApiResponse(response);
       setCarparks(Array.isArray(payload.carparks) ? payload.carparks : []);
       setFetchedAt(payload.fetchedAt ?? null);
       setHasLoaded(true);
