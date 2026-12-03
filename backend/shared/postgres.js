@@ -101,8 +101,9 @@ export async function readDepartures(station) {
     throw new Error("Invalid train station.");
   }
   const { rows } = await pool.query(`
-    SELECT "UpdatedAt", "Line", "Destination", "Status", "Platform", "Station",
-      "SpeechText", "ScheduledDateTime", "EstimatedDateTime", "StopID"
+    SELECT "UpdatedAt"::text AS "UpdatedAt", "Line", "Destination", "Status", "Platform", "Station",
+      "SpeechText", "ScheduledDateTime"::text AS "ScheduledDateTime",
+      "EstimatedDateTime"::text AS "EstimatedDateTime", "StopID"
     FROM public.train_departures
     WHERE "Station" = $1 AND "StopID" = $2 AND "EstimatedDateTime" >= $3
     ORDER BY "ScheduledDateTime" ASC
