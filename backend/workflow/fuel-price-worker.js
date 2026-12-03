@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { requiredEnv, supabaseKey, supabaseUrl } from "../shared/env.js";
+import { requiredEnv } from "../shared/env.js";
 import { fuelPriceRows } from "../shared/fuelcheck.js";
-import { requestJson, upsertFuelPrices } from "../shared/supabase.js";
+import { requestJson } from "../shared/http.js";
+import { upsertFuelPrices } from "../shared/postgres.js";
 
 const {
   FUELCHECK_API_KEY,
@@ -99,7 +100,5 @@ async function runScheduledSync() {
 
 requiredEnv(FUELCHECK_API_KEY, "FUELCHECK_API_KEY");
 requiredEnv(FUELCHECK_API_SECRET, "FUELCHECK_API_SECRET");
-requiredEnv(supabaseKey, "SUPABASE_SECRET_KEY");
-requiredEnv(supabaseUrl, "SUPABASE_URL");
 console.info("[Fuel worker] NSW FuelCheck refresh worker started.");
 void runScheduledSync();

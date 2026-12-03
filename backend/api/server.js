@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { backendDir, requiredEnv, supabaseKey, supabaseUrl } from "../shared/env.js";
-import { readCarparks, readDepartures, readFuelPrices } from "../shared/supabase.js";
+import { backendDir } from "../shared/env.js";
+import { readCarparks, readDepartures, readFuelPrices } from "../shared/postgres.js";
 
 const trainConfigPath = path.join(backendDir, "workflow", "train-config.json");
 const trainConfig = JSON.parse(fs.readFileSync(trainConfigPath, "utf8"));
@@ -78,7 +78,7 @@ async function handleRequest(req, res) {
       });
     } catch (error) {
       console.error("Unable to load car parks from Supabase:", error.message);
-      return sendUpstreamError(res, error, "Unable to load car park data from the upstream service.");
+      return sendUpstreamError(res, error, "Unable to load car park data from the database.");
     }
   }
 
@@ -91,7 +91,7 @@ async function handleRequest(req, res) {
       });
     } catch (error) {
       console.error("Unable to load fuel prices from Supabase:", error.message);
-      return sendUpstreamError(res, error, "Unable to load fuel prices from the upstream service.");
+      return sendUpstreamError(res, error, "Unable to load fuel prices from the database.");
     }
   }
 
@@ -114,7 +114,7 @@ async function handleRequest(req, res) {
       });
     } catch (error) {
       console.error(`Unable to load train departures for stop ${stopId}:`, error.message);
-      return sendUpstreamError(res, error, "Unable to load train departures from the upstream service.");
+      return sendUpstreamError(res, error, "Unable to load train departures from the database.");
     }
   }
 
@@ -128,11 +128,6 @@ async function handleRequest(req, res) {
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("API_PORT must be an integer between 1 and 65535.");
 }
-if (!supabaseKey) {
-  throw new Error("SUPABASE_SECRET_KEY is not set. Configure it for the API service.");
-}
-requiredEnv(supabaseUrl, "SUPABASE_URL");
-
 const server = createServer((req, res) => {
   handleRequest(req, res).catch((error) => {
     console.error("REST API request failed:", error);

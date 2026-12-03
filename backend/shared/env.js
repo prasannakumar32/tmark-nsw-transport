@@ -24,6 +24,3 @@ export function requiredEnv(value, name) {
   if (!value) throw new Error(`${name} is not set. Add it to backend/.env.`);
   return value;
 }
-
-export const supabaseUrl = process.env.SUPABASE_URL;
-export const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;

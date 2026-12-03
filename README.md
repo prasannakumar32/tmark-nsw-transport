@@ -2,27 +2,29 @@
 
 The application is split into three independently deployable parts:
 
-1. **Workflows** (`backend/workflow/`) — read live parking occupancy and train departures from TfNSW, and NSW fuel prices from FuelCheck; they transform the data and upsert it to Supabase on their configured schedules.
-2. **API** (`backend/api/`) — reads the saved data from Supabase and exposes JSON endpoints.
+1. **Workflows** (`backend/workflow/`) — read live parking occupancy and train departures from TfNSW, and NSW fuel prices from FuelCheck; they transform the data and upsert it to the Supabase PostgreSQL database on their configured schedules.
+2. **API** (`backend/api/`) — reads the saved data from PostgreSQL and exposes JSON endpoints.
 3. **Frontend** — a static React site that calls the REST API. It can be hosted on any static hosting provider.
 
-The data path is **TfNSW/FuelCheck → workflows → Supabase → API → frontend**. The workflows do not serve API requests or web files; the API does not run sync processes; and the frontend contains no Supabase or upstream API credentials. Shared backend configuration and Supabase helpers live in `backend/shared/`.
+The data path is **TfNSW/FuelCheck → workflows → Supabase PostgreSQL → API → frontend**. The workflows do not serve API requests or web files; the API does not run sync processes; and the frontend contains no database or upstream API credentials. Shared backend configuration and database helpers live in `backend/shared/`.
 
 Requires Node.js 18 or newer.
 
 ## Local setup
 
-1. Create or open the Supabase project at `https://iaqwzvnjpfdojnbrlgpz.supabase.co`.
-2. Ensure the project has a `public.car_spots` table with the columns `id`, `facility_id`, `facility_name`, `suburb`, `address`, `total_spots`, `occupied`, `available`, `message_date`, and `updated_at`.
+1. Create or open the Supabase project with the PostgreSQL connection details configured in `backend/.env`.
+2. Ensure the project has a `public.car_spots` table with the columns `id`, `facility_id`, `facility_name`, `suburb`, `address`, `total_spots`, `occupied`, `available`, `message_date`, and `updated_at`; `id` must be unique.
 3. Create a Transport for NSW API key at https://opendata.transport.nsw.gov.au and configure NSW FuelCheck API credentials.
-4. Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and set `TFNSW_API_KEY`, `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, and `SUPABASE_SECRET_KEY`. The local file can configure backend processes; in production configure each service's variables separately.
+4. Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and set `TFNSW_API_KEY`, `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, and `PGPASSWORD`. The local file can configure backend processes; in production configure each service's variables separately.
 5. Ensure `public.fuel_prices` exists with the columns `id`, `stationcode`, `stationname`, `address`, `brand`, `fueltype`, `price`, `lastupdated`, and `updated_at`, plus a unique index on `(stationcode, fueltype)`.
-6. Install dependencies from the repository root:
+6. Ensure `public.train_departures` has the quoted columns `"UpdatedAt"`, `"Line"`, `"Destination"`, `"Status"`, `"Platform"`, `"Station"`, `"SpeechText"`, `"ScheduledDateTime"`, `"EstimatedDateTime"`, and `"StopID"`. The worker refreshes all rows for a stop atomically.
+7. Install the frontend and backend dependencies:
 
    ```sh
    npm install
+   npm install --prefix backend
    ```
-7. Build the frontend bundle for local development:
+8. Build the frontend bundle for local development:
 
    ```sh
    npm run build:dev --workspace=frontend
@@ -58,8 +60,7 @@ npm run start:carpark-worker
 
 Configure these environment variables on the **API** service:
 
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`)
+- `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`
 - `API_PORT` (optional; defaults to `4000`; `PORT` is also accepted)
 - `CORS_ORIGIN` — comma-separated allowed frontend origins, for example `https://dashboard.example.com`; `*` allows any origin
 
@@ -67,11 +68,11 @@ Configure these on the **car-park worker** service:
 
 - `TFNSW_API_KEY`
 - `TFNSW_BASE_URL` (optional; defaults to the TfNSW API URL)
-- `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`)
+- `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`
 
-Keep the Supabase key server-side; never add it to frontend build variables. Run exactly one car-park worker instance to avoid duplicate TfNSW polling. Use the platform's process manager to restart it if it exits.
+Keep database credentials server-side; never add them to frontend build variables. Run exactly one car-park worker instance to avoid duplicate TfNSW polling. Use the platform's process manager to restart it if it exits.
 
-Deploy one **fuel price worker** process with `npm run start:fuel-worker`. Configure `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, `FUELCHECK_BASE_URL` (optional; defaults to `https://api.onegov.nsw.gov.au`), and the Supabase credentials. It fetches a fresh access token per run and refreshes Riverstone and Marsden Park station prices on startup and every four hours. Run exactly one instance.
+Deploy one **fuel price worker** process with `npm run start:fuel-worker`. Configure `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, `FUELCHECK_BASE_URL` (optional; defaults to `https://api.onegov.nsw.gov.au`), and the PostgreSQL credentials. It fetches a fresh access token per run and refreshes Riverstone and Marsden Park station prices on startup and every four hours. Run exactly one instance.
 
 ### PM2 train worker
 
@@ -100,6 +101,6 @@ The API allows browser access only from the origins configured by `CORS_ORIGIN`.
 - On startup, the workflow requests TfNSW facilities `24`, `26`, `27`, `28`, `29`, `30`, and `31`. It prefers the consolidated full-list endpoint and falls back to spaced individual requests if needed.
 - The default Sydney-time schedule is every 25 seconds from 5–10 am and 2–6 pm, every 40 seconds from 10 am–2 pm, every 2 minutes from 6–8 pm, and every 3 minutes otherwise. Schedule windows must be ordered, contiguous, and cover all 24 hours.
 - TfNSW `429` responses use exponential backoff from five minutes up to six hours, honoring `Retry-After` when supplied. Monitor workflow logs for sync attempts and failures.
-- The REST API reads Supabase directly; the frontend refreshes the API data automatically.
+- The REST API reads PostgreSQL directly; the frontend refreshes the API data automatically.
 
-The Supabase secret/service-role key is used only by the backend. Do not commit `backend/.env`.
+The PostgreSQL credentials are used only by the backend. Do not commit `backend/.env`.
