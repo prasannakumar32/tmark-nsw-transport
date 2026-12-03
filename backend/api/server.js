@@ -101,11 +101,12 @@ async function handleRequest(req, res) {
 
   if (req.method === "GET" && requestUrl.pathname === "/api/trains") {
     const stopId = requestUrl.searchParams.get("stopId");
-    if (!stopId || !trainStations.some((station) => station.stopId === stopId)) {
+    const station = trainStations.find((item) => item.stopId === stopId);
+    if (!station) {
       return sendJson(res, 400, { error: "A valid stopId is required." });
     }
     try {
-      const departures = await readDepartures(stopId);
+      const departures = await readDepartures(station);
       return sendJson(res, 200, {
         source: "supabase",
         fetchedAt: new Date().toISOString(),

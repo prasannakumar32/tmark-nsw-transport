@@ -95,17 +95,18 @@ export async function upsertCarparks(facilities) {
   ], facilities, ["id"]);
 }
 
-export async function readDepartures(stopId) {
-  if (typeof stopId !== "string" || !/^\d+$/.test(stopId)) {
-    throw new Error("Invalid train stop ID.");
+export async function readDepartures(station) {
+  if (!station || typeof station.stopId !== "string" || !/^\d{1,10}$/.test(station.stopId)
+    || typeof station.name !== "string" || !station.name.trim()) {
+    throw new Error("Invalid train station.");
   }
   const { rows } = await pool.query(`
     SELECT "UpdatedAt", "Line", "Destination", "Status", "Platform", "Station",
       "SpeechText", "ScheduledDateTime", "EstimatedDateTime", "StopID"
     FROM public.train_departures
-    WHERE "StopID" = $1 AND "EstimatedDateTime" >= $2
-    ORDER BY "EstimatedDateTime" ASC
-  `, [stopId, new Date().toISOString()]);
+    WHERE "Station" = $1 AND "StopID" = $2 AND "EstimatedDateTime" >= $3
+    ORDER BY "ScheduledDateTime" ASC
+  `, [station.name.slice(0, 120), station.stopId, new Date().toISOString()]);
   return rows.flatMap((row) => {
     const plannedDeparture = timestampAsUtcIso(row.ScheduledDateTime);
     const estimatedDeparture = timestampAsUtcIso(row.EstimatedDateTime);
@@ -126,7 +127,9 @@ export async function readDepartures(stopId) {
       updated_at: timestampAsUtcIso(row.UpdatedAt),
       speech_text: row.SpeechText,
     }];
-  });
+  }).sort((first, second) => (
+    Date.parse(first.estimated_departure) - Date.parse(second.estimated_departure)
+  ));
 }
 
 export async function readFuelPrices() {
@@ -156,7 +159,7 @@ export async function upsertFuelPrices(fuelPrices) {
 }
 
 export async function syncDepartures(stopId, scannedAt, departures) {
-  if (typeof stopId !== "string" || !/^\d+$/.test(stopId)) {
+  if (typeof stopId !== "string" || !/^\d{1,10}$/.test(stopId)) {
     throw new Error("Invalid train stop ID.");
   }
   const client = await pool.connect();

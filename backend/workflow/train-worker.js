@@ -21,7 +21,7 @@ if (!config || typeof config.timeZone !== "string" || !config.timeZone
 
 const stationIds = new Set();
 for (const station of config.stations) {
-  if (!station || !/^\d+$/.test(String(station.stopId)) || typeof station.name !== "string"
+  if (!station || !/^\d{1,10}$/.test(String(station.stopId)) || typeof station.name !== "string"
     || !station.name.trim() || stationIds.has(String(station.stopId))) {
     throw new Error(`Invalid or duplicate station in ${configPath}.`);
   }
@@ -187,8 +187,8 @@ function formatDepartures(payload, station, updatedAt) {
       const platform = propertyValue(event.location?.properties, "platform")
         ?? propertyValue(event.properties, "platform");
       const destinationName = String(destination).slice(0, 200);
-      const lineName = String(line).trim().slice(0, 100);
-      const platformName = platformNumber(platform);
+      const lineName = String(line).trim().slice(0, 4);
+      const platformName = platformNumber(platform)?.slice(0, 10) ?? null;
       const speechText = speechTextFrom(event);
 
       return [{

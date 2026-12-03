@@ -17,7 +17,7 @@ Requires Node.js 18 or newer.
 3. Create a Transport for NSW API key at https://opendata.transport.nsw.gov.au and configure NSW FuelCheck API credentials.
 4. Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and set `TFNSW_API_KEY`, `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, and `PGPASSWORD`. The local file can configure backend processes; in production configure each service's variables separately.
 5. Ensure `public.fuel_prices` exists with the columns `id`, `stationcode`, `stationname`, `address`, `brand`, `fueltype`, `price`, `lastupdated`, and `updated_at`, plus a unique index on `(stationcode, fueltype)`.
-6. Ensure `public.train_departures` has the quoted columns `"UpdatedAt"`, `"Line"`, `"Destination"`, `"Status"`, `"Platform"`, `"Station"`, `"SpeechText"`, `"ScheduledDateTime"`, `"EstimatedDateTime"`, and `"StopID"`. The worker refreshes all rows for a stop atomically.
+6. Create `public.train_departures` with the supplied column types and lengths, and create the index `idx_train_departures_station_time` on `("Station", "ScheduledDateTime")`. The worker refreshes all rows for a stop atomically; the API reads by station and stop ID ordered by scheduled departure time.
 7. Install the frontend and backend dependencies:
 
    ```sh
