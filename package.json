@@ -4,7 +4,8 @@
   "private": true,
   "description": "Separate static frontend, REST API, and NSW car park sync workers",
   "workspaces": [
-    "frontend"
+    "frontend",
+    "backend"
   ],
   "engines": {
     "node": ">=18"

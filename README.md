@@ -22,7 +22,6 @@ Requires Node.js 18 or newer.
 
    ```sh
    npm install
-   npm install --prefix backend
    ```
 8. Build the frontend bundle for local development:
 
