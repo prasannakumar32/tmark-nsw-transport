@@ -1,9 +1,11 @@
+import fs from "node:fs";
 import pg from "pg";
 import { requiredEnv } from "./env.js";
 import { tfnswTimestampAsIso } from "./tfnsw-timestamp.js";
 
 const { Pool } = pg;
 const port = Number(process.env.PGPORT || 6543);
+const sslRootCert = process.env.PGSSLROOTCERT;
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PGPORT must be an integer between 1 and 65535.");
 }
@@ -14,7 +16,10 @@ const pool = new Pool({
   database: process.env.PGDATABASE || "postgres",
   user: requiredEnv(process.env.PGUSER, "PGUSER"),
   password: requiredEnv(process.env.PGPASSWORD, "PGPASSWORD"),
-  ssl: { rejectUnauthorized: true },
+  ssl: {
+    rejectUnauthorized: true,
+    ...(sslRootCert ? { ca: fs.readFileSync(sslRootCert, "utf8") } : {}),
+  },
   max: 5,
   connectionTimeoutMillis: 10_000,
 });

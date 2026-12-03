@@ -16,7 +16,7 @@ if (fs.existsSync(envPath)) {
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
-    if (process.env[key] === undefined) process.env[key] = value;
+    if (!process.env[key]?.trim()) process.env[key] = value;
   }
 }
 

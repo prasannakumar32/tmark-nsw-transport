@@ -12,7 +12,7 @@ Requires Node.js 18 or newer.
 
 ## Local setup
 
-1. Create or open the Supabase project with the PostgreSQL connection details configured in `backend/.env`.
+1. Create or open the Supabase project with the PostgreSQL connection details configured in `backend/.env`. If Node.js does not trust the database certificate, download the root certificate from Supabase **Database Settings → SSL Configuration** and set `PGSSLROOTCERT` to its local file path. The backend verifies the certificate; do not disable TLS verification.
 2. Ensure the project has a `public.car_spots` table with the columns `id`, `facility_id`, `facility_name`, `suburb`, `address`, `total_spots`, `occupied`, `available`, `message_date`, and `updated_at`; `id` must be unique.
 3. Create a Transport for NSW API key at https://opendata.transport.nsw.gov.au and configure NSW FuelCheck API credentials.
 4. Copy [`backend/.env.example`](./backend/.env.example) to `backend/.env` and set `TFNSW_API_KEY`, `FUELCHECK_API_KEY`, `FUELCHECK_API_SECRET`, and `PGPASSWORD`. The local file can configure backend processes; in production configure each service's variables separately.
@@ -63,6 +63,7 @@ npm run start:carpark-worker
 Configure these environment variables on the **API** service:
 
 - `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`
+- `PGSSLROOTCERT` (optional; path to the Supabase root certificate if needed for TLS verification)
 - `API_PORT` (optional; defaults to `4000`; `PORT` is also accepted)
 - `CORS_ORIGIN` — comma-separated allowed frontend origins, for example `https://dashboard.example.com`; `*` allows any origin
 
@@ -71,6 +72,7 @@ Configure these on the **car-park worker** service:
 - `TFNSW_API_KEY`
 - `TFNSW_BASE_URL` (optional; defaults to the TfNSW API URL)
 - `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`
+- `PGSSLROOTCERT` (optional; path to the Supabase root certificate if needed for TLS verification)
 
 Keep database credentials server-side; never add them to frontend build variables. Run exactly one car-park worker instance to avoid duplicate TfNSW polling. Use the platform's process manager to restart it if it exits.
 
